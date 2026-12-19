@@ -1,6 +1,7 @@
 import { generateText } from "ai";
 import { ESTILOS } from "@/data/estilos";
 import { MODELOS_TEXTO } from "@/lib/modelos";
+import { erroIA } from "@/lib/erroIA";
 
 export const maxDuration = 120;
 
@@ -57,10 +58,10 @@ Responda APENAS com JSON válido (sem markdown) neste formato:
 Uma cena por etapa da estrutura. Falas naturais e curtas que caibam no tempo.`;
 
   try {
-    const { text } = await generateText({ model: modelo, prompt });
+    const { text } = await generateText({ model: modelo, prompt, maxRetries: 1 });
     const json = JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
     return Response.json(json);
   } catch (err) {
-    return Response.json({ ...roteiroLocal(b), aviso: `IA indisponível (${(err as Error).message}). Mostrando roteiro modelo.` });
+    return Response.json({ ...roteiroLocal(b), aviso: `IA indisponível: ${await erroIA(err)} Mostrando roteiro modelo.` });
   }
 }

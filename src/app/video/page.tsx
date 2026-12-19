@@ -149,6 +149,9 @@ export default function VideoPrompt() {
             {m.audio && (
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={audio} onChange={(e) => setAudio(e.target.checked)} /> Gerar áudio e falas</label>
             )}
+            <p className="text-xs text-white/60">💰 Custo estimado: {m.preco
+              ? <b className="text-white">US$ {(duracao * m.preco[audio && m.audio ? 1 : 0]).toFixed(2)}</b>
+              : <b className="text-white">varia (cobrado por tokens)</b>} <span className="text-white/40">· cobrado no seu AI Gateway</span></p>
             <button className="btn w-full py-3" disabled={!prompt.trim() || estado === "gerando"} onClick={gerar}>
               {estado === "gerando" ? `⏳ Gerando... ${segundos}s` : `🎬 Gerar vídeo com ${m.nome}`}
             </button>

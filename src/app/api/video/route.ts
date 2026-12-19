@@ -1,6 +1,7 @@
 import { experimental_generateVideo as generateVideo } from "ai";
 import { put } from "@vercel/blob";
 import { MODELOS_VIDEO } from "@/lib/modelos";
+import { erroIA } from "@/lib/erroIA";
 
 export const maxDuration = 800;
 
@@ -28,6 +29,7 @@ export async function POST(req: Request) {
       prompt: imagem ? { image: new Uint8Array(imagem), text: b.prompt } : b.prompt,
       aspectRatio: (imagem ? "adaptive" : b.formato) as `${number}:${number}`,
       duration: duracao,
+      maxRetries: 1,
       ...(m.audio ? { generateAudio: b.audio } : {}),
     });
 
@@ -39,6 +41,6 @@ export async function POST(req: Request) {
     }
     return Response.json({ url: `data:video/mp4;base64,${video.base64}`, duracao });
   } catch (err) {
-    return Response.json({ erro: (err as Error).message }, { status: 500 });
+    return Response.json({ erro: await erroIA(err) }, { status: 500 });
   }
 }
