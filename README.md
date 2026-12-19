@@ -1,4 +1,4 @@
-# 🎬 StudioAds — Roteiros e vídeos de marketing com IA
+# 🎬 AI Marketing Studio — vídeos publicitários com IA
 
 App para criar roteiros e vídeos de marketing de produtos:
 
@@ -21,3 +21,13 @@ npm run dev
 - `BLOB_READ_WRITE_TOKEN` — opcional, guarda os vídeos no Vercel Blob para aparecerem na Biblioteca.
 
 Os personagens, produtos e roteiros ficam salvos no navegador (localStorage).
+
+## Novidades (fase 2 + Hardware Intelligence)
+
+- **Modelos de IA** (`/modelos`): catálogo oficial e atualizado do Vercel AI Gateway (capacidades e preços reais), seleção por menor custo, qualidade, velocidade, consistência de personagem, fidelidade de produto e áudio.
+- **Confirmação de custo** antes de toda geração paga, limites diário/mensal, teto por geração no servidor (`LIMITE_USD_POR_GERACAO`, padrão US$ 5) e histórico com custo real (`/custos`).
+- **Meu Hardware** (`/hardware`): diagnóstico somente leitura do computador (Windows/macOS/Linux), classificação Básico/Intermediário/Avançado e escolha de modelos locais gratuitos (Ollama, Whisper, Piper, ComfyUI). Instalação de modelos do Ollama só com autorização, com cancelamento e uma tarefa pesada por vez.
+- **Roteiros grátis** com modelos locais do Ollama.
+- Testes: `npm test`. Documentação: `docs/AUDITORIA.md` e `docs/PLANO.md`.
+
+> O diagnóstico de hardware só reflete o SEU computador quando o app roda nele (`npm run dev`). Variáveis opcionais: `OLLAMA_URL`, `COMFYUI_URL`.

@@ -6,7 +6,7 @@ import "./globals.css";
 const geist = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "StudioAds — Roteiros e vídeos de marketing com IA",
+  title: "AI Marketing Studio — vídeos publicitários com IA",
   description: "Crie personagens, envie a foto do produto e gere roteiros e vídeos de marketing em 260 estilos.",
 };
 

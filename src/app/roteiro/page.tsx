@@ -26,6 +26,10 @@ export default function RoteiroPage() {
   const [carregando, setCarregando] = useState(false);
   const [res, setRes] = useState<(Omit<Roteiro, "id" | "criadoEm" | "estiloId" | "duracao"> & { aviso?: string }) | null>(null);
   const [salvo, setSalvo] = useState(false);
+  const [locais, setLocais] = useState<string[]>([]);
+  useEffect(() => {
+    fetch("/api/hardware").then((r) => r.json()).then((d) => setLocais((d.hardware?.ollama?.modelos ?? []).map((m: { nome: string }) => m.nome))).catch(() => {});
+  }, []);
 
   useEffect(() => {
     const e = new URLSearchParams(location.search).get("estilo");
@@ -89,7 +93,9 @@ export default function RoteiroPage() {
             <div><label className="label">Objetivo</label>
               <select className="input" value={objetivo} onChange={(e) => setObjetivo(e.target.value)}>{OBJETIVOS.map((t) => <option key={t}>{t}</option>)}</select></div>
             <div><label className="label">IA do roteiro</label>
-              <select className="input" value={modelo} onChange={(e) => setModelo(e.target.value)}>{MODELOS_TEXTO.map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}</select></div>
+              <select className="input" value={modelo} onChange={(e) => setModelo(e.target.value)}><optgroup label="Nuvem (AI Gateway, pago)">{MODELOS_TEXTO.map((m) => <option key={m.id} value={m.id}>{m.nome}</option>)}</optgroup>
+                {locais.length > 0 && <optgroup label="Local (Ollama, gratuito)">{locais.map((n) => <option key={n} value={`ollama:${n}`}>{n}</option>)}</optgroup>}
+              </select></div>
           </div>
           <div><label className="label">Instruções extras</label>
             <textarea className="input min-h-20" value={extra} onChange={(e) => setExtra(e.target.value)} placeholder="Ex.: mencionar frete grátis, cupom VERAO10..." /></div>
