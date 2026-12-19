@@ -5,35 +5,12 @@ import { erroIA } from "@/lib/erroIA";
 import { OLLAMA_URL } from "@/lib/hardware/detectar";
 import { iniciarTarefa, finalizarTarefa } from "@/lib/hardware/tarefa";
 import { MODELOS_LOCAIS } from "@/lib/hardware/recomendar";
+import { roteiroModelo, type PedidoRoteiro } from "../../../../core/roteiro";
 
 export const maxDuration = 120;
 
-type Body = {
-  estiloId: string; duracao: number; tom: string; objetivo: string; modelo?: string; extra?: string;
-  produto?: { nome: string; descricao: string; preco: string; publico: string };
-  personagem?: string;
-};
-
-function roteiroLocal(b: Body) {
-  const e = ESTILOS.find((x) => x.id === b.estiloId) ?? ESTILOS[0];
-  const nome = b.produto?.nome || "seu produto";
-  const fatia = Math.max(1, Math.round(b.duracao / e.estrutura.length));
-  return {
-    titulo: `${e.nome} — ${nome}`,
-    gancho: `Para tudo! Você precisa conhecer ${nome}.`,
-    cenas: e.estrutura.map((etapa, i) => ({
-      tempo: `${i * fatia}s–${Math.min(b.duracao, (i + 1) * fatia)}s`,
-      visual: `${etapa}: ${b.personagem ? "personagem" : "cena"} com ${nome} em destaque.`,
-      fala: i === 0 ? `Para tudo! Você precisa conhecer ${nome}.` : i === e.estrutura.length - 1 ? `Corre no link e garante o seu ${nome}!` : `${etapa} — ${b.produto?.descricao || "veja como é simples"}.`,
-      texto_tela: etapa.toUpperCase(),
-      prompt_video: `${e.descricao} ${etapa}. ${b.personagem ?? ""} Product: ${nome}. Vertical marketing video, ${b.tom} tone, cinematic lighting.`,
-    })),
-    cta: `Garanta já o seu ${nome}!`,
-    legenda: `${nome}: ${b.produto?.descricao || ""}`.trim(),
-    hashtags: ["#marketing", "#publi", "#oferta"],
-    aviso: "Roteiro modelo (configure AI_GATEWAY_API_KEY para roteiros gerados por IA).",
-  };
-}
+type Body = PedidoRoteiro;
+const roteiroLocal = (b: Body) => ({ ...roteiroModelo(b), aviso: "Roteiro modelo (configure AI_GATEWAY_API_KEY para roteiros gerados por IA)." });
 
 export async function POST(req: Request) {
   const b = (await req.json()) as Body;
