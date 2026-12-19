@@ -1,4 +1,5 @@
-import { Link, NavLink, Outlet } from "react-router";
+import { useEffect, useState } from "react";
+import { Link, NavLink, Outlet, useLocation } from "react-router";
 import { Logo } from "./Logo";
 import { botao } from "./ui/button";
 import { cn } from "@/lib/utils";
@@ -7,9 +8,23 @@ import { nuvemAtiva } from "@/lib/nuvem";
 const links = [["/estilos", "Estilos"], ["/precos", "Preços"], ["/ajuda", "Ajuda"]] as const;
 
 export function LayoutSite() {
+  const { pathname, hash } = useLocation();
+  const home = pathname === "/";
+  const [rolou, setRolou] = useState(false);
+  // Nova página começa do topo (exceto links para uma âncora).
+  useEffect(() => { if (!hash) scrollTo(0, 0); }, [pathname, hash]);
+  useEffect(() => {
+    const f = () => setRolou(scrollY > 40);
+    f();
+    addEventListener("scroll", f, { passive: true });
+    return () => removeEventListener("scroll", f);
+  }, []);
+  const vidro = !home || rolou;
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="sticky top-0 z-20 border-b border-linha/60 bg-fundo/80 backdrop-blur">
+      <header className={cn("top-0 z-30 w-full border-b transition-[background-color,border-color] duration-500",
+        home ? "fixed" : "sticky",
+        vidro ? "border-linha/60 bg-fundo/70 backdrop-blur-xl" : "border-transparent bg-transparent")}>
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-5">
           <Logo />
           <nav className="hidden items-center gap-1 sm:flex" aria-label="Principal">
