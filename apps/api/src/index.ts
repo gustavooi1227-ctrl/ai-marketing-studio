@@ -9,6 +9,7 @@ import { ErroBanco, bancoConfigurado, rest, rpc } from "./supabase";
 import { iguaisTempoConstante, usuarioDoToken } from "./auth";
 import { PLANOS } from "../../../core/planos";
 import { verificarWebhookMP } from "../../../core/pagamentos/mercadopago";
+import { normalizarMotivo, problemaNoMotivo } from "../../../core/reembolso";
 
 type App = { Bindings: Env; Variables: Vars };
 const app = new Hono<App>();
@@ -25,6 +26,16 @@ const ERROS: Record<string, [number, string]> = {
   custo_divergente: [409, "O custo mudou. Revise e confirme de novo."],
   tarefa_nao_encontrada: [404, "Tarefa não encontrada."],
   tarefa_nao_confirmavel: [409, "Esta tarefa não pode mais ser confirmada."],
+  motivo_curto: [400, "Descreva o erro com pelo menos 10 caracteres."],
+  motivo_longo: [400, "Descreva o erro em até 100 caracteres."],
+  tarefa_nao_reembolsavel: [409, "Só dá para pedir reembolso de uma tarefa concluída."],
+  prazo_encerrado: [409, "O prazo de 7 dias para pedir reembolso desta tarefa acabou."],
+  nada_a_reembolsar: [409, "Esta tarefa não foi cobrada ou já teve os créditos devolvidos."],
+  reembolso_ja_solicitado: [409, "Já existe um pedido de reembolso para esta tarefa."],
+  sem_permissao: [403, "Acesso restrito à administração."],
+  reembolso_nao_encontrado: [404, "Pedido de reembolso não encontrado."],
+  reembolso_ja_decidido: [409, "Este pedido já foi analisado."],
+  explique_a_recusa: [400, "Explique ao cliente o motivo da recusa."],
 };
 
 function log(evento: string, dados: Record<string, unknown> = {}) {
@@ -84,7 +95,7 @@ usuario.get("/precos", async (c) =>
   c.json({ precos: await rest(c.env, "precos_tarefas?select=tipo,creditos,ativo,observacao&order=tipo", { tokenUsuario: c.get("token") }) }));
 
 usuario.get("/tarefas", async (c) =>
-  c.json({ tarefas: await rest(c.env, "tarefas?select=id,tipo,status,custo_estimado_creditos,resultado,erro,criado_em&order=criado_em.desc&limit=50", { tokenUsuario: c.get("token") }) }));
+  c.json({ tarefas: await rest(c.env, "tarefas?select=id,tipo,status,custo_estimado_creditos,resultado,erro,criado_em,atualizado_em&order=criado_em.desc&limit=50", { tokenUsuario: c.get("token") }) }));
 
 // 1) Pedido: devolve o custo. Nada é cobrado.
 usuario.post("/tarefas", async (c) => {
@@ -112,6 +123,46 @@ usuario.post("/tarefas/:id/cancelar", async (c) => {
   if (!UUID.test(id)) return erro(c, 400, "Tarefa inválida.");
   const ok = await rpc<boolean>(c.env, "cancelar_tarefa", { p_id: id }, c.get("token"));
   return ok ? c.json({ cancelada: true }) : erro(c, 409, "A tarefa já começou ou não é sua.");
+});
+
+// Reembolso: o cliente aponta onde está o erro (até 100 caracteres); a equipe analisa.
+usuario.post("/tarefas/:id/reembolso", async (c) => {
+  const id = c.req.param("id");
+  const b = await c.req.json<{ motivo?: unknown }>().catch(() => null);
+  const motivo = typeof b?.motivo === "string" ? normalizarMotivo(b.motivo) : "";
+  if (!UUID.test(id)) return erro(c, 400, "Tarefa inválida.");
+  const problema = problemaNoMotivo(motivo);
+  if (problema) return erro(c, 400, problema);
+  const [r] = await rpc<{ reembolso_id: string; creditos: number }[]>(c.env, "solicitar_reembolso", { p_user: c.get("userId"), p_tarefa: id, p_motivo: motivo });
+  log("reembolso_solicitado", { reembolso: r.reembolso_id, tarefa: id });
+  return c.json({ id: r.reembolso_id, creditos: r.creditos, status: "em_analise" }, 201);
+});
+
+usuario.get("/reembolsos", async (c) =>
+  c.json({ reembolsos: await rest(c.env, `reembolsos?select=id,tarefa_id,motivo,creditos,status,resposta,criado_em,decidido_em&user_id=eq.${c.get("userId")}&order=criado_em.desc&limit=50`, { tokenUsuario: c.get("token") }) }));
+
+// Administração: só perfis com papel admin (conferido aqui e de novo no banco).
+async function exigirAdmin(c: Context<App>) {
+  const [p] = await rest<{ papel: string }[]>(c.env, `perfis?select=papel&id=eq.${c.get("userId")}`, { tokenUsuario: c.get("token") });
+  return p?.papel === "admin";
+}
+
+usuario.get("/admin/reembolsos", async (c) => {
+  if (!(await exigirAdmin(c))) return erro(c, 403, ERROS.sem_permissao[1]);
+  const status = c.req.query("status") ?? "em_analise";
+  if (!["em_analise", "aprovado", "recusado"].includes(status)) return erro(c, 400, "Status inválido.");
+  return c.json({ reembolsos: await rest(c.env, `reembolsos?select=id,user_id,tarefa_id,motivo,creditos,status,resposta,criado_em&status=eq.${status}&order=criado_em.asc&limit=100`, { tokenUsuario: c.get("token") }) });
+});
+
+usuario.post("/admin/reembolsos/:id/decidir", async (c) => {
+  const id = c.req.param("id");
+  const b = await c.req.json<{ aprovar?: unknown; resposta?: unknown }>().catch(() => null);
+  if (!UUID.test(id) || typeof b?.aprovar !== "boolean") return erro(c, 400, "Decisão inválida.");
+  if (!(await exigirAdmin(c))) return erro(c, 403, ERROS.sem_permissao[1]);
+  const resposta = typeof b.resposta === "string" ? b.resposta.slice(0, 300) : null;
+  const [r] = await rpc<{ status: string; saldo: number }[]>(c.env, "decidir_reembolso", { p_admin: c.get("userId"), p_id: id, p_aprovar: b.aprovar, p_resposta: resposta });
+  log("reembolso_decidido", { reembolso: id, status: r.status });
+  return c.json({ status: r.status });
 });
 
 // Checkout no Mercado Pago (somente sandbox até autorização explícita de produção).

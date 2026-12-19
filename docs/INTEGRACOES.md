@@ -69,3 +69,16 @@ Outra opção é rodar `/mcp` no Claude Code e entrar no Cloudflare. Assim o MCP
 | IA de vídeo (AI Gateway) | Vídeo por IA | Por segundo de vídeo, conforme o modelo | US$ 5 de crédito, mas o plano gratuito bloqueia | Desligada até haver receita |
 
 Os limites do Supabase Free precisam ser confirmados em supabase.com/pricing antes do lançamento.
+
+## Reembolso de tarefas com erro
+
+- Migração `supabase/migrations/20261219000003_reembolsos.sql`: tabela `reembolsos` (um pedido por tarefa, motivo de 10 a 100 caracteres), funções `solicitar_reembolso` e `decidir_reembolso` (só service_role; a decisão confere `papel = 'admin'`).
+- Regras compartilhadas em `core/reembolso.ts` (site, API e banco usam os mesmos limites).
+- API: `POST /v1/tarefas/:id/reembolso {motivo}`, `GET /v1/reembolsos`; administração: `GET /v1/admin/reembolsos?status=em_analise`, `POST /v1/admin/reembolsos/:id/decidir {aprovar, resposta}`.
+- Aprovado: os créditos voltam com a chave `estorno:tarefa:<id>`, a mesma do estorno automático, então nunca há devolução dupla. Recusa exige resposta ao cliente. Tudo vai para `auditoria`.
+- Só tarefas concluídas, cobradas e com até 7 dias. Tarefas que falham já são estornadas automaticamente.
+- Testes: `tests/reembolsos.test.ts` (banco) e `apps/api/test/api.test.ts` (ponta a ponta).
+
+## Personalização do vídeo
+
+- `core/personalizacao.ts`: tirar cenas da estrutura do estilo e acrescentar 17 elementos (cenas extras, textos na tela, marca/oferta, áudio). `roteiroModelo` aplica as escolhas no roteiro (cenas, `camadas` e `audio`). Limite de 2 a 20 cenas, o mesmo do agente local.

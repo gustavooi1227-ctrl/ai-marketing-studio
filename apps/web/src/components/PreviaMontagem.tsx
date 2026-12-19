@@ -34,6 +34,13 @@ export function PreviaMontagem({ roteiro, formato }: { roteiro: RoteiroGerado; f
         <div className="absolute inset-x-0 top-0 h-1.5 bg-acento" />
         <p className="absolute inset-x-3 top-[16%] text-center text-lg leading-tight font-bold text-acento">{cena.texto_tela}</p>
         <p className="absolute inset-x-4 top-[52%] text-center text-xs leading-snug font-semibold">{cena.fala}</p>
+        {cena.camadas?.some((c) => /^(Preço|Selo|Contador|Logo)/.test(c)) && (
+          <div className="absolute inset-x-2 bottom-4 flex flex-wrap justify-center gap-1">
+            {cena.camadas.filter((c) => /^(Preço|Selo|Contador|Logo)/.test(c)).map((c) => (
+              <span key={c} className="rounded bg-acento px-1.5 py-0.5 text-[9px] leading-tight font-bold text-fundo">{c.replace(/^(Preço|Selo|Contador): /, "")}</span>
+            ))}
+          </div>
+        )}
         <div className="absolute inset-x-0 bottom-0 h-1 bg-grafite-2"><div className="h-full bg-texto" style={{ width: `${(t / total) * 100}%` }} /></div>
       </div>
       <div className="space-y-3 text-sm">

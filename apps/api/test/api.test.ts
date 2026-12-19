@@ -125,6 +125,35 @@ describe("API com o banco real (PGlite + RLS)", () => {
     expect((await (await req("/v1/eu", { token: tokA })).json() as { saldo: number }).saldo).toBe(9);
   });
 
+  it("reembolso: cliente aponta o erro (até 100 letras), admin analisa e aprova", async () => {
+    const t = await (await req("/v1/tarefas", { token: tokA, corpo: { tipo: "render_ffmpeg" } })).json() as { id: string; custo: number };
+    await req(`/v1/tarefas/${t.id}/confirmar`, { token: tokA, corpo: { confirmado: true, custoAceito: t.custo } });
+    // ainda não concluída
+    expect((await req(`/v1/tarefas/${t.id}/reembolso`, { token: tokA, corpo: { motivo: "Cena 2 saiu sem legenda" } })).status).toBe(409);
+    await req("/agente/proxima", { token: env.AGENTE_TOKEN, corpo: { tipos: ["render_ffmpeg"] } });
+    await req(`/agente/tarefas/${t.id}/concluir`, { token: env.AGENTE_TOKEN, corpo: { ok: true, resultado: {} } });
+    const saldoAntes = (await (await req("/v1/eu", { token: tokA })).json() as { saldo: number }).saldo;
+    expect((await req(`/v1/tarefas/${t.id}/reembolso`, { token: tokA, corpo: { motivo: "curto" } })).status).toBe(400);
+    expect((await req(`/v1/tarefas/${t.id}/reembolso`, { token: tokA, corpo: { motivo: "a".repeat(101) } })).status).toBe(400);
+    expect((await req(`/v1/tarefas/${t.id}/reembolso`, { token: tokB, corpo: { motivo: "Cena 2 saiu sem legenda" } })).status).toBe(404);
+    const p = await req(`/v1/tarefas/${t.id}/reembolso`, { token: tokA, corpo: { motivo: "  Cena 2 saiu   sem legenda  " } });
+    expect(p.status).toBe(201);
+    const { id } = await p.json() as { id: string };
+    expect((await req(`/v1/tarefas/${t.id}/reembolso`, { token: tokA, corpo: { motivo: "Cena 2 saiu sem legenda" } })).status).toBe(409);
+    expect(await (await req("/v1/reembolsos", { token: tokA })).json()).toMatchObject({ reembolsos: [{ id, motivo: "Cena 2 saiu sem legenda", status: "em_analise" }] });
+    expect((await (await req("/v1/reembolsos", { token: tokB })).json() as { reembolsos: unknown[] }).reembolsos).toHaveLength(0);
+    // cliente comum não acessa a administração
+    expect((await req("/v1/admin/reembolsos", { token: tokA })).status).toBe(403);
+    expect((await req(`/v1/admin/reembolsos/${id}/decidir`, { token: tokA, corpo: { aprovar: true } })).status).toBe(403);
+    await banco.db.query(`update perfis set papel = 'admin' where id = $1`, [B]);
+    expect((await (await req("/v1/admin/reembolsos", { token: tokB })).json() as { reembolsos: { id: string }[] }).reembolsos.map((r) => r.id)).toEqual([id]);
+    expect((await req(`/v1/admin/reembolsos/${id}/decidir`, { token: tokB, corpo: { aprovar: false, resposta: "" } })).status).toBe(400);
+    expect(await (await req(`/v1/admin/reembolsos/${id}/decidir`, { token: tokB, corpo: { aprovar: true, resposta: "Confirmado." } })).json()).toEqual({ status: "aprovado" });
+    expect((await req(`/v1/admin/reembolsos/${id}/decidir`, { token: tokB, corpo: { aprovar: true } })).status).toBe(409);
+    expect((await (await req("/v1/eu", { token: tokA })).json() as { saldo: number }).saldo).toBe(saldoAntes + t.custo);
+    await banco.db.query(`update perfis set papel = 'cliente' where id = $1`, [B]);
+  });
+
   it("checkout recusa plano que ainda não está à venda", async () => {
     expect((await req("/v1/pagamentos/checkout", { token: tokA, corpo: { planoId: "pro" } })).status).toBe(403);
     expect((await req("/v1/pagamentos/checkout", { token: tokA, corpo: { planoId: "x" } })).status).toBe(404);

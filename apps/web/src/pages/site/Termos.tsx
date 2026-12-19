@@ -1,4 +1,5 @@
 import { Documento } from "./Documento";
+import { POLITICA_REEMBOLSO } from "@core/reembolso";
 
 export default function Termos() {
   return (
@@ -13,7 +14,10 @@ export default function Termos() {
       <p>Os roteiros são sugestões. Revise as informações sobre o produto antes de publicar; você é responsável pelo que publica.</p>
       <h2>5. Pagamentos</h2>
       <p>Não há cobranças nesta versão. Quando as assinaturas forem abertas, preços, créditos, renovação e cancelamento serão informados antes de qualquer pagamento, e estes termos serão atualizados.</p>
-      <h2>6. Disponibilidade</h2>
+      <h2>6. Reembolso de tarefas com erro</h2>
+      <ul>{POLITICA_REEMBOLSO.map((x) => <li key={x}>{x}</li>)}</ul>
+      <p>O reembolso de tarefas devolve créditos. Pagamentos de assinatura seguem o direito de arrependimento do Código de Defesa do Consumidor (7 dias da contratação).</p>
+      <h2>7. Disponibilidade</h2>
       <p>O serviço é oferecido como está, em desenvolvimento ativo. Funções podem mudar; as que ainda não existem aparecem como “em construção”.</p>
     </Documento>
   );

@@ -1,13 +1,14 @@
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { Save } from "lucide-react";
+import { Layers, Music, Save, SlidersHorizontal, X } from "lucide-react";
 import { ESTILOS } from "@core/estilos";
 import { DURACOES, OBJETIVOS, TONS, roteiroComoTexto, roteiroModelo, type RoteiroGerado } from "@core/roteiro";
+import { SEM_PERSONALIZACAO, deParams, estruturaFinal, paraParams, resumo, type Personalizacao } from "@core/personalizacao";
 import { Titulo } from "@/components/Titulo";
 import { Copiar } from "@/components/Copiar";
 import { PreviaMontagem } from "@/components/PreviaMontagem";
 import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { Button, botao } from "@/components/ui/button";
 import { Campo, Input, Select, Textarea } from "@/components/ui/campo";
 import { descreverPersonagem, uid, useLista, type Personagem, type Produto, type Roteiro } from "@/lib/store";
 
@@ -27,8 +28,11 @@ export default function RoteiroPage() {
   const [extra, setExtra] = useState("");
   const [res, setRes] = useState<RoteiroGerado | null>(null);
   const [salvoId, setSalvoId] = useState("");
+  const [pers, setPers] = useState<Personalizacao>(() => deParams(inicial, params));
 
   const estilo = ESTILOS.find((e) => e.id === estiloId)!;
+  const personalizado = pers.remover.length > 0 || pers.extras.length > 0;
+  const etapas = estruturaFinal(estilo, pers);
   const filtrados = useMemo(() => {
     const q = busca.toLowerCase();
     const l = ESTILOS.filter((e) => `${e.nome} ${e.categoria}`.toLowerCase().includes(q));
@@ -40,7 +44,7 @@ export default function RoteiroPage() {
 
   function gerar() {
     setSalvoId("");
-    setRes(roteiroModelo({ estiloId, duracao, tom, objetivo, extra, produto, personagem: descreverPersonagem(personagem) }));
+    setRes(roteiroModelo({ estiloId, duracao, tom, objetivo, extra, produto, personagem: descreverPersonagem(personagem), personalizacao: pers }));
   }
 
   return (
@@ -51,12 +55,19 @@ export default function RoteiroPage() {
           <Campo rotulo="Estilo">{(id) => (
             <>
               <Input placeholder="Filtrar estilos…" aria-label="Filtrar estilos" value={busca} onChange={(e) => setBusca(e.target.value)} className="mb-2" />
-              <Select id={id} value={estiloId} onChange={(e) => { setEstiloId(e.target.value); setDuracao(ESTILOS.find((x) => x.id === e.target.value)!.duracao); }}>
+              <Select id={id} value={estiloId} onChange={(e) => { setEstiloId(e.target.value); setPers(SEM_PERSONALIZACAO); setDuracao(ESTILOS.find((x) => x.id === e.target.value)!.duracao); }}>
                 {filtrados.map((e) => <option key={e.id} value={e.id}>{e.nome} — {e.categoria}</option>)}
               </Select>
             </>
           )}</Campo>
-          <p className="text-xs text-suave">{estilo.descricao}<br />Cenas: {estilo.estrutura.join(" → ")}</p>
+          <p className="text-xs text-suave">{estilo.descricao}<br />Cenas: {etapas.join(" → ")}</p>
+          <div className={personalizado ? "rounded-lg border border-acento/40 bg-acento/5 p-3 text-xs" : "text-xs"}>
+            {personalizado && <p className="mb-2"><b className="text-acento">Personalizado:</b> {resumo(estilo, pers)}</p>}
+            <div className="flex flex-wrap gap-2">
+              <Link to={`/app/estilos?${new URLSearchParams({ ver: estilo.id, ...paraParams(pers) })}`} className={botao({ variante: "contorno", tamanho: "p" })}><SlidersHorizontal /> {personalizado ? "Alterar escolhas" : "Personalizar cenas e elementos"}</Link>
+              {personalizado && <Button tamanho="p" variante="fantasma" onClick={() => setPers(SEM_PERSONALIZACAO)}><X /> Voltar ao original</Button>}
+            </div>
+          </div>
           <Campo rotulo="Produto">{(id) => (
             <Select id={id} value={produtoId} onChange={(e) => setProdutoId(e.target.value)}>
               <option value="">Sem produto cadastrado</option>
@@ -111,10 +122,18 @@ export default function RoteiroPage() {
                     <dt className="text-suave">Visual</dt><dd>{c.visual}</dd>
                     <dt className="text-suave">Fala</dt><dd>“{c.fala}”</dd>
                     <dt className="text-suave">Texto na tela</dt><dd>{c.texto_tela}</dd>
+                    {c.camadas?.length ? <><dt className="flex items-center gap-1 text-suave"><Layers className="size-3.5" aria-hidden />Na tela também</dt>
+                      <dd className="flex flex-wrap gap-1">{c.camadas.map((x) => <span key={x} className="rounded-md bg-grafite-2 px-2 py-0.5 text-xs">{x}</span>)}</dd></> : null}
                   </dl>
                   <details className="mt-3 text-xs text-suave"><summary className="cursor-pointer">Prompt para IA de vídeo (inglês)</summary><p className="mt-1">{c.prompt_video}</p></details>
                 </Card>
               ))}
+              {res.audio?.length ? (
+                <Card className="text-sm">
+                  <h3 className="mb-2 flex items-center gap-2 font-medium"><Music className="size-4 text-acento" aria-hidden /> Áudio</h3>
+                  <ul className="list-disc space-y-1 pl-5 text-suave">{res.audio.map((a) => <li key={a}>{a}</li>)}</ul>
+                </Card>
+              ) : null}
               <Card className="text-sm">
                 <p><b className="text-acento">CTA:</b> {res.cta}</p>
                 <p className="mt-2 whitespace-pre-wrap"><b className="text-suave">Legenda:</b> {res.legenda}</p>
