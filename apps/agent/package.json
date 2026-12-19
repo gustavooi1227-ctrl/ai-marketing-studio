@@ -1,0 +1,9 @@
+{
+  "name": "ai-marketing-studio-agente",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Agente local: executa no seu PC as tarefas confirmadas (montagem com FFmpeg).",
+  "engines": { "node": ">=20" },
+  "scripts": { "start": "node src/agente.mjs" }
+}

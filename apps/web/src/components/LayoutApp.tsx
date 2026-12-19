@@ -1,5 +1,6 @@
 import { NavLink, Outlet } from "react-router";
-import { BookOpen, LayoutGrid, Package, PenLine, Sparkles, Users } from "lucide-react";
+import { BookOpen, CircleUser, LayoutGrid, Package, PenLine, Sparkles, Users } from "lucide-react";
+import { nuvemAtiva } from "@/lib/nuvem";
 import { Logo } from "./Logo";
 import { cn } from "@/lib/utils";
 import { ESTILOS } from "@core/estilos";
@@ -11,10 +12,11 @@ const menu = [
   ["/app/personagens", "Personagens", Users],
   ["/app/roteiro", "Criar roteiro", PenLine],
   ["/app/biblioteca", "Biblioteca", BookOpen],
+  ...(nuvemAtiva ? [["/app/conta", "Minha conta", CircleUser] as const] : []),
 ] as const;
 
 const item = ({ isActive }: { isActive: boolean }) =>
-  cn("flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors [&_svg]:size-4",
+  cn("flex shrink-0 items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-sm transition-colors [&_svg]:size-4",
     isActive ? "bg-grafite-2 text-texto" : "text-suave hover:bg-grafite hover:text-texto");
 
 export function LayoutApp() {
@@ -30,7 +32,7 @@ export function LayoutApp() {
       </aside>
       <div className="min-w-0">
         <div className="border-b border-linha bg-grafite px-5 py-2 text-xs text-suave">
-          Modo local: seus dados ficam só neste navegador. Contas e sincronização chegam com o login.
+          {nuvemAtiva ? "Produtos, personagens e roteiros ainda ficam neste navegador; créditos e tarefas ficam na sua conta." : "Modo local: seus dados ficam só neste navegador. Contas e sincronização chegam com o login."}
         </div>
         <main className="mx-auto max-w-6xl p-5 md:p-8"><Outlet /></main>
       </div>

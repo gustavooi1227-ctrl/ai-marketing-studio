@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Package } from "lucide-react";
 import { Titulo } from "@/components/Titulo";
+import { useConfirmar } from "@/components/Confirmar";
 import { FotoUpload } from "@/components/FotoUpload";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -10,6 +11,7 @@ import { uid, useLista, type Produto } from "@/lib/store";
 const vazio = (): Produto => ({ id: "", nome: "", descricao: "", preco: "", publico: "" });
 
 export default function Produtos() {
+  const confirmar = useConfirmar();
   const { itens, adicionar, remover } = useLista<Produto>("produtos");
   const [p, setP] = useState<Produto>(vazio());
   const set = (k: keyof Produto) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setP({ ...p, [k]: e.target.value });
@@ -41,7 +43,7 @@ export default function Produtos() {
               {x.preco && <p className="text-xs text-suave">{x.preco}</p>}
               <div className="mt-2 flex gap-1">
                 <Button tamanho="p" variante="fantasma" onClick={() => { setP(x); scrollTo({ top: 0 }); }}>Editar</Button>
-                <Button tamanho="p" variante="perigo" onClick={() => confirm(`Excluir “${x.nome}”?`) && remover(x.id)}>Excluir</Button>
+                <Button tamanho="p" variante="perigo" onClick={async () => (await confirmar({ titulo: `Excluir “${x.nome}”?`, texto: "Esta ação não pode ser desfeita.", acao: "Excluir", perigo: true })) && remover(x.id)}>Excluir</Button>
               </div>
             </Card>
           ))}

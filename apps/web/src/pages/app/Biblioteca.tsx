@@ -2,11 +2,13 @@ import { Link } from "react-router";
 import { ESTILOS } from "@core/estilos";
 import { roteiroComoTexto } from "@core/roteiro";
 import { Titulo } from "@/components/Titulo";
+import { useConfirmar } from "@/components/Confirmar";
 import { Copiar } from "@/components/Copiar";
 import { Button, botao } from "@/components/ui/button";
 import { useLista, type Roteiro } from "@/lib/store";
 
 export default function Biblioteca() {
+  const confirmar = useConfirmar();
   const { itens, remover } = useLista<Roteiro>("roteiros");
   return (
     <div>
@@ -30,7 +32,7 @@ export default function Biblioteca() {
                 <p><b>CTA:</b> {r.cta}</p>
                 <div className="flex gap-2 pt-2">
                   <Copiar texto={roteiroComoTexto(r)} rotulo="Copiar roteiro" />
-                  <Button tamanho="p" variante="perigo" onClick={() => confirm(`Excluir “${r.titulo}”?`) && remover(r.id)}>Excluir</Button>
+                  <Button tamanho="p" variante="perigo" onClick={async () => (await confirmar({ titulo: `Excluir “${r.titulo}”?`, texto: "Esta ação não pode ser desfeita.", acao: "Excluir", perigo: true })) && remover(r.id)}>Excluir</Button>
                 </div>
               </div>
             </details>

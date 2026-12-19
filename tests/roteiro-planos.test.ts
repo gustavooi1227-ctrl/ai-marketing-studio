@@ -27,3 +27,12 @@ describe("planos", () => {
     expect(PLANOS.every((p) => p.creditosMensais === null)).toBe(true);
   });
 });
+
+import { duracaoDaCena } from "../core/roteiro";
+import { duracaoDaCena as duracaoAgente } from "../apps/agent/src/render.mjs";
+describe("duração das cenas", () => {
+  it("é igual no app e no agente", () => {
+    for (const t of ["0s–6s", "6s-12s", "12s – 18.5s", "x", "10s–5s", "0s–90s"]) expect(duracaoDaCena(t)).toBe(duracaoAgente(t));
+    expect(duracaoDaCena("12s–18s")).toBe(6);
+  });
+});

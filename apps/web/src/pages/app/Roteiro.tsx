@@ -5,6 +5,7 @@ import { ESTILOS } from "@core/estilos";
 import { DURACOES, OBJETIVOS, TONS, roteiroComoTexto, roteiroModelo, type RoteiroGerado } from "@core/roteiro";
 import { Titulo } from "@/components/Titulo";
 import { Copiar } from "@/components/Copiar";
+import { PreviaMontagem } from "@/components/PreviaMontagem";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Campo, Input, Select, Textarea } from "@/components/ui/campo";
@@ -95,6 +96,10 @@ export default function RoteiroPage() {
                   </div>
                 </div>
                 <p className="mt-3 text-sm"><b className="text-acento">Gancho:</b> {res.gancho}</p>
+              </Card>
+              <Card>
+                <h3 className="mb-4 font-medium">Prévia da montagem</h3>
+                <PreviaMontagem roteiro={res} formato={estilo.formato} />
               </Card>
               {res.cenas.map((c, i) => (
                 <Card key={i}>

@@ -2,6 +2,7 @@ import { Link, NavLink, Outlet } from "react-router";
 import { Logo } from "./Logo";
 import { botao } from "./ui/button";
 import { cn } from "@/lib/utils";
+import { nuvemAtiva } from "@/lib/nuvem";
 
 const links = [["/estilos", "Estilos"], ["/precos", "Preços"], ["/ajuda", "Ajuda"]] as const;
 
@@ -16,7 +17,10 @@ export function LayoutSite() {
               <NavLink key={to} to={to} className={({ isActive }) => cn(botao({ variante: "fantasma", tamanho: "p" }), isActive && "text-texto")}>{t}</NavLink>
             ))}
           </nav>
-          <Link to="/app" className={botao({ variante: "claro", tamanho: "p" })}>Abrir o app</Link>
+          <div className="flex gap-2">
+            {nuvemAtiva && <Link to="/entrar" className={botao({ variante: "contorno", tamanho: "p" })}>Entrar</Link>}
+            <Link to="/app" className={botao({ variante: "claro", tamanho: "p" })}>Abrir o app</Link>
+          </div>
         </div>
         <nav className="flex gap-1 overflow-x-auto px-3 pb-2 sm:hidden" aria-label="Principal (celular)">
           {links.map(([to, t]) => <NavLink key={to} to={to} className={botao({ variante: "fantasma", tamanho: "p" })}>{t}</NavLink>)}

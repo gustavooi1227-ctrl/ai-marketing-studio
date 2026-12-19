@@ -44,3 +44,10 @@ export function roteiroModelo(b: PedidoRoteiro): RoteiroGerado {
 export function roteiroComoTexto(r: RoteiroGerado) {
   return `${r.titulo}\n\n${r.cenas.map((c) => `[${c.tempo}] ${c.visual}\nFala: ${c.fala}\nTela: ${c.texto_tela}`).join("\n\n")}\n\nCTA: ${r.cta}\n\n${r.legenda}\n${r.hashtags.join(" ")}`;
 }
+
+/** "6s–12s" → 6 segundos (mesma regra do agente local, apps/agent/src/render.mjs). */
+export function duracaoDaCena(tempo: string) {
+  const m = /(\d+(?:\.\d+)?)\s*s?\s*[–-]\s*(\d+(?:\.\d+)?)/.exec(tempo ?? "");
+  const d = m ? Number(m[2]) - Number(m[1]) : NaN;
+  return Number.isFinite(d) && d > 0 ? Math.min(d, 60) : 3;
+}

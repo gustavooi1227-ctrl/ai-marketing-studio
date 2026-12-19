@@ -22,7 +22,7 @@ export default function Estilos() {
   }, [busca, cat, ids]);
   const filtro = (v: string, rotulo: React.ReactNode) => (
     <button key={v} type="button" aria-pressed={cat === v} onClick={() => setParams(v ? { cat: v } : {})}
-      className={cn("shrink-0 rounded-full border px-3 py-1 text-xs", cat === v ? "border-acento bg-acento text-fundo" : "border-linha text-suave hover:text-texto")}>{rotulo}</button>
+      className={cn("inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-3 py-1 text-xs", cat === v ? "border-acento bg-acento text-fundo" : "border-linha text-suave hover:text-texto")}>{rotulo}</button>
   );
 
   return (

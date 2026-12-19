@@ -1,47 +1,18 @@
 // Roda as migrações reais num PostgreSQL embutido (PGlite) com o mínimo do Supabase simulado
 // (papéis anon/authenticated/service_role, auth.uid(), storage) e testa o isolamento por RLS.
 import { describe, it, expect, beforeAll } from "vitest";
-import { PGlite } from "@electric-sql/pglite";
-import { readFileSync, readdirSync } from "node:fs";
-import path from "node:path";
-
-const BASE_SUPABASE = `
-create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
-create schema auth; create schema storage;
-grant usage on schema public, auth, storage to anon, authenticated, service_role;
-create table auth.users (id uuid primary key, raw_user_meta_data jsonb default '{}');
-create function auth.uid() returns uuid language sql stable as
-  $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
-create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
-create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text, owner uuid);
-alter table storage.objects enable row level security;
-grant all on storage.objects to authenticated, service_role;
-grant all on storage.buckets to service_role;
-create function storage.foldername(name text) returns text[] language sql immutable as
-  $$ select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;
-alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
-alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
-`;
+import { criarBanco, type Papel } from "./supabase-local";
 
 const A = "00000000-0000-0000-0000-00000000000a";
 const B = "00000000-0000-0000-0000-00000000000b";
-let db: PGlite;
+let comoBanco: Awaited<ReturnType<typeof criarBanco>>["como"];
 
-/** Executa SQL como um papel do Supabase, dentro de uma transação. */
-async function como<T = Record<string, unknown>>(papel: "anon" | "authenticated" | "service_role", user: string | null, sql: string, params: unknown[] = []) {
-  return db.transaction(async (tx) => {
-    await tx.query(`select set_config('request.jwt.claim.sub', $1, true)`, [user ?? ""]);
-    await tx.exec(`set local role ${papel}`);
-    return (await tx.query<T>(sql, params)).rows;
-  });
-}
+const como = <T = Record<string, unknown>>(papel: Papel, user: string | null, sql: string, params: unknown[] = []) => comoBanco<T>(papel, user, sql, params);
 
 beforeAll(async () => {
-  db = new PGlite();
-  await db.exec(BASE_SUPABASE);
-  const dir = path.join(__dirname, "..", "supabase", "migrations");
-  for (const f of readdirSync(dir).sort()) await db.exec(readFileSync(path.join(dir, f), "utf8"));
-  await db.query(`insert into auth.users (id, raw_user_meta_data) values ($1, '{"nome":"Ana"}'), ($2, '{}')`, [A, B]);
+  const banco = await criarBanco();
+  comoBanco = banco.como;
+  await banco.db.query(`insert into auth.users (id, raw_user_meta_data) values ($1, '{"nome":"Ana"}'), ($2, '{}')`, [A, B]);
 }, 60_000);
 
 describe("migrações Supabase", () => {
@@ -87,13 +58,40 @@ describe("migrações Supabase", () => {
     expect(await como("authenticated", B, "select * from creditos_lancamentos")).toHaveLength(0);
   });
 
-  it("fila: cliente só cria tarefa aguardando confirmação e só cancela a própria", async () => {
-    await expect(como("authenticated", A, "insert into tarefas (tipo, status) values ('video_ia', 'na_fila')")).rejects.toThrow(/row-level security/);
-    await expect(como("authenticated", A, "insert into tarefas (tipo) values ('comando_livre')")).rejects.toThrow(/check constraint/);
-    const [t] = await como<{ id: string }>("authenticated", A, "insert into tarefas (tipo, custo_estimado_creditos) values ('roteiro_ia', 1) returning id");
-    expect(await como("authenticated", A, `update tarefas set status = 'concluida' where id = '${t.id}' returning id`)).toHaveLength(0);
-    expect(await como("authenticated", B, `select cancelar_tarefa('${t.id}') as ok`)).toEqual([{ ok: false }]);
-    expect(await como("authenticated", A, `select cancelar_tarefa('${t.id}') as ok`)).toEqual([{ ok: true }]);
+  it("fila: cliente não cria nem altera tarefas direto", async () => {
+    await expect(como("authenticated", A, "insert into tarefas (tipo) values ('roteiro_ia')")).rejects.toThrow(/row-level security/);
+    await expect(como("authenticated", A, `select * from criar_tarefa('${A}', 'roteiro_ia', '{}')`)).rejects.toThrow(/permission denied/);
+    await expect(como("authenticated", A, `select * from concluir_tarefa(gen_random_uuid(), true, '{}', null)`)).rejects.toThrow(/permission denied/);
+    expect(await como("anon", null, "select tipo from precos_tarefas where ativo order by tipo")).toHaveLength(5);
+  });
+
+  it("fila: pedir, confirmar com o valor visto, executar e concluir", async () => {
+    const svc = <T,>(sql: string, p: unknown[] = []) => como<T>("service_role", null, sql, p);
+    await expect(svc(`select * from criar_tarefa($1, 'video_ia', '{}')`, [B])).rejects.toThrow(/tipo_desativado/);
+    await expect(svc(`select * from criar_tarefa($1, 'comando_livre', '{}')`, [B])).rejects.toThrow(/tipo_invalido/);
+    await svc(`select * from lancar_creditos($1, 'credito', 5, 'teste', 'b-credito')`, [B]);
+    const [t] = await svc<{ tarefa_id: string; custo: number }>(`select * from criar_tarefa($1, 'imagem_ia', '{"prompt":"x"}')`, [B]);
+    expect(t.custo).toBe(2);
+    await expect(svc(`select * from confirmar_tarefa($1, $2, 1)`, [B, t.tarefa_id])).rejects.toThrow(/custo_divergente/);
+    await expect(svc(`select * from confirmar_tarefa($1, $2, 2)`, [A, t.tarefa_id])).rejects.toThrow(/tarefa_nao_encontrada/);
+    expect((await svc<{ saldo: number }>(`select * from confirmar_tarefa($1, $2, 2)`, [B, t.tarefa_id]))[0].saldo).toBe(3);
+    expect((await svc<{ saldo: number }>(`select * from confirmar_tarefa($1, $2, 2)`, [B, t.tarefa_id]))[0].saldo).toBe(3); // repetição não cobra
+    const [pega] = await svc<{ id: string; status: string }>(`select id, status from pegar_proxima_tarefa('agente_local', array['imagem_ia'])`);
+    expect(pega).toEqual({ id: t.tarefa_id, status: "processando" });
+    expect(await svc(`select id from pegar_proxima_tarefa('agente_local', array['imagem_ia'])`)).toHaveLength(0);
+    expect(await svc(`select concluir_tarefa($1, false, null, 'GPU sem memória') as ok`, [t.tarefa_id])).toEqual([{ ok: true }]);
+    expect(await como("authenticated", B, "select saldo from saldos")).toEqual([{ saldo: 5 }]); // falha devolve
+    expect(await como("authenticated", B, "select status, erro from tarefas")).toEqual([{ status: "falhou", erro: "GPU sem memória" }]);
+  });
+
+  it("fila: cancelar devolve os créditos e só o dono cancela", async () => {
+    const svc = <T,>(sql: string, p: unknown[] = []) => como<T>("service_role", null, sql, p);
+    const [t] = await svc<{ tarefa_id: string }>(`select * from criar_tarefa($1, 'roteiro_ia', '{}')`, [B]);
+    await svc(`select * from confirmar_tarefa($1, $2, 1)`, [B, t.tarefa_id]);
+    expect(await como("authenticated", B, "select saldo from saldos")).toEqual([{ saldo: 4 }]);
+    expect(await como("authenticated", A, `select cancelar_tarefa('${t.tarefa_id}') as ok`)).toEqual([{ ok: false }]);
+    expect(await como("authenticated", B, `select cancelar_tarefa('${t.tarefa_id}') as ok`)).toEqual([{ ok: true }]);
+    expect(await como("authenticated", B, "select saldo from saldos")).toEqual([{ saldo: 5 }]);
   });
 
   it("storage: cada um só acessa a própria pasta no bucket privado", async () => {

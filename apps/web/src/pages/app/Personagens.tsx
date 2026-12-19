@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { User } from "lucide-react";
 import { Titulo } from "@/components/Titulo";
+import { useConfirmar } from "@/components/Confirmar";
 import { FotoUpload } from "@/components/FotoUpload";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -22,6 +23,7 @@ const CAMPOS: [keyof Personagem, string, string, boolean?][] = [
 ];
 
 export default function Personagens() {
+  const confirmar = useConfirmar();
   const { itens, adicionar, remover } = useLista<Personagem>("personagens");
   const [p, setP] = useState<Personagem>(vazio());
   return (
@@ -56,7 +58,7 @@ export default function Personagens() {
                 <p className="line-clamp-3 text-xs text-suave">{descreverPersonagem(x)}</p>
                 <div className="mt-2 flex gap-1">
                   <Button tamanho="p" variante="fantasma" onClick={() => { setP(x); scrollTo({ top: 0 }); }}>Editar</Button>
-                  <Button tamanho="p" variante="perigo" onClick={() => confirm(`Excluir “${x.nome}”?`) && remover(x.id)}>Excluir</Button>
+                  <Button tamanho="p" variante="perigo" onClick={async () => (await confirmar({ titulo: `Excluir “${x.nome}”?`, texto: "Esta ação não pode ser desfeita.", acao: "Excluir", perigo: true })) && remover(x.id)}>Excluir</Button>
                 </div>
               </div>
             </Card>

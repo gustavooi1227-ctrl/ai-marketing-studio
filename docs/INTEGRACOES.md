@@ -2,7 +2,7 @@
 
 Um teste conta só quando houve uma operação real. Instalar a biblioteca não basta. Nenhuma chave aparece neste documento nem no repositório.
 
-**Gasto até agora: R$ 0.** Nenhum serviço pago foi contratado ou ativado.
+**Gasto até agora: R$ 0.** Link de teste (privado, no Claude): modo local do app web, sem login. Nenhum serviço pago foi contratado ou ativado.
 
 ## Relatório
 
@@ -31,11 +31,15 @@ Foi criado o ambiente `ai-marketing-studio` (pessoal), liberando só os hosts of
 | Banco PostgreSQL + RLS | `supabase/migrations/20261219000001_inicial.sql` | Testado (PGlite) |
 | Armazenamento privado | Bucket `midia`, privado, 50 MB por arquivo, tipos de imagem/vídeo/áudio permitidos, pasta por usuário | Testado (PGlite) |
 | Créditos | Livro-razão só de inserções. `lancar_creditos()` é atômica, idempotente e recusa saldo insuficiente; só o backend chama. | Testado |
-| Fila de processamento | Tabela `tarefas`: o cliente só cria tarefas "aguardando confirmação", com tipos fixos (sem comando livre), e só cancela as próprias. | Testado |
-| Pagamentos (sandbox) | Tabelas `pagamentos` e `webhook_eventos` (idempotência) + `core/pagamentos/mercadopago.ts` | Assinatura testada. Falta o Worker que recebe o webhook. |
-| Logs e auditoria | Tabela `auditoria`, lida só por admin | Pronta |
-| Backend seguro (Worker) | Próxima etapa | Não iniciado |
-| Monitoramento | Próxima etapa (logs do Workers + alertas de custo) | Não iniciado |
+| Fila de processamento | Tabela `tarefas` + funções `criar_tarefa`, `confirmar_tarefa` (confere o valor visto e debita), `pegar_proxima_tarefa` (sem disputa), `concluir_tarefa` (falha devolve créditos) e `cancelar_tarefa` (devolve créditos). O cliente não insere tarefas direto; os tipos são fixos e o vídeo por IA está desativado. | Testado (11 testes no banco) |
+| Preços das tarefas | Tabela `precos_tarefas`, editável só por admin. Valores iniciais "a calibrar". | Testado |
+| Backend seguro (Worker) | `apps/api` (Hono): valida o login do Supabase pelas chaves públicas (JWKS), CORS restrito, cabeçalhos de segurança, limites de entrada, chaves só em secrets | 9 testes de ponta a ponta contra o esquema real com RLS |
+| Pagamentos (sandbox) | Checkout (bloqueado enquanto o plano não está à venda e em produção sem autorização) + webhook com assinatura, consulta na API do Mercado Pago e idempotência | Testado com a API simulada; falta testar no sandbox real |
+| Agente local | `apps/agent`: só conexões de saída, só a tarefa `render_ffmpeg`, uma por vez, prioridade baixa, tempo limite, Ctrl+C cancela; textos nunca vão na linha de comando | Testado com FFmpeg real (MP4 vertical com áudio) |
+| Upload e download | Link assinado gerado pela API; o caminho é sempre `<id do dono>/resultados/<tarefa>`, decidido pelo servidor | Testado (API) |
+| Login no site | `apps/web`: entrar, criar conta (com aceite dos termos), recuperar e redefinir senha, Minha conta (créditos e tarefas, cancelar). Aparece só quando o Supabase está configurado. | Compila; **não testado ao vivo** (sem projeto Supabase) |
+| Logs e auditoria | Logs estruturados do Worker (observability ligado) + tabela `auditoria`, lida só por admin | Pronto |
+| Monitoramento | Logs do Workers no painel da Cloudflare | Alertas de custo e painel admin: próxima fase |
 
 ## Como publicar o site no Cloudflare Pages, sem passar chave por aqui
 

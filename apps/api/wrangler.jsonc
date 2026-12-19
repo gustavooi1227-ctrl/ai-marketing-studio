@@ -1,0 +1,13 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "ai-marketing-studio-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "observability": { "enabled": true },
+  // Não secretos. Os secretos vão com: npx wrangler secret put NOME
+  //   SUPABASE_SERVICE_ROLE_KEY, SUPABASE_ANON_KEY, AGENTE_TOKEN, MP_ACCESS_TOKEN, MP_WEBHOOK_SECRET
+  "vars": {
+    "MP_AMBIENTE": "sandbox",
+    "ORIGENS_PERMITIDAS": "http://localhost:5173"
+  }
+}

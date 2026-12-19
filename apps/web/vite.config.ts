@@ -6,11 +6,13 @@ import { fileURLToPath } from "node:url";
 
 const core = fileURLToPath(new URL("../../core", import.meta.url));
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
+  // "artifact": build para o link de teste (caminhos relativos, sem service worker).
+  base: mode === "artifact" ? "./" : "/",
   plugins: [
     react(),
     tailwindcss(),
-    VitePWA({
+    mode !== "artifact" && VitePWA({
       registerType: "autoUpdate",
       includeAssets: ["icon.svg"],
       manifest: {
@@ -33,4 +35,4 @@ export default defineConfig({
   ],
   resolve: { alias: { "@core": core, "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   server: { fs: { allow: [".", core] } },
-});
+}));
