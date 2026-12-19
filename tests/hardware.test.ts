@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { classificar, diagnosticar, avaliar, MODELOS_LOCAIS } from "@/lib/hardware/recomendar";
-import type { Hardware } from "@/lib/hardware/tipos";
+import { classificar, diagnosticar, avaliar, MODELOS_LOCAIS } from "../core/hardware/recomendar";
+import type { Hardware } from "../core/hardware/tipos";
 
 function hw(p: Partial<Hardware> & { vram?: number; nvidia?: boolean }): Hardware {
   const { vram, nvidia, ...rest } = p;

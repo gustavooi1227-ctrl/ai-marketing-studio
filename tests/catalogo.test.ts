@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import bruto from "./fixtures/gateway-video-models.json";
-import { normalizarCatalogo, estimarCusto, rankearModelos, duracaoValida } from "@/lib/catalogo-core";
+import { normalizarCatalogo, estimarCusto, rankearModelos, duracaoValida } from "../core/catalogo";
 
 const modelos = normalizarCatalogo(bruto as never);
 const get = (id: string) => modelos.find((m) => m.id === id)!;

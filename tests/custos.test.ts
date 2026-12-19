@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { totais, bloqueioPorLimite, valorGasto, type RegistroGasto } from "@/lib/custos";
+import { totais, bloqueioPorLimite, valorGasto, type RegistroGasto } from "../core/custos";
 
 const agora = new Date(2026, 11, 19, 15);
 const reg = (dias: number, usd: number, status: "sucesso" | "falha" = "sucesso", real: number | null = null): RegistroGasto => ({
