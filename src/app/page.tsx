@@ -1,69 +1,48 @@
-import Image from "next/image";
+"use client";
+import Link from "next/link";
+import { useLista, type Personagem, type Produto, type Roteiro, type VideoGerado } from "@/lib/store";
+import { ESTILOS, CATEGORIAS } from "@/data/estilos";
+import { MODELOS_VIDEO } from "@/lib/modelos";
 
 export default function Home() {
+  const pers = useLista<Personagem>("personagens").itens;
+  const prods = useLista<Produto>("produtos").itens;
+  const rots = useLista<Roteiro>("roteiros").itens;
+  const vids = useLista<VideoGerado>("videos").itens;
+  const passos = [
+    { href: "/produtos", t: "1. Cadastre o produto", d: "Envie a foto e descreva o que você vende.", ok: prods.length > 0 },
+    { href: "/personagens", t: "2. Crie um personagem", d: "Aparência, roupa, voz e personalidade fixas.", ok: pers.length > 0 },
+    { href: "/estilos", t: "3. Escolha um estilo", d: `${ESTILOS.length} estilos em ${CATEGORIAS.length} categorias.`, ok: rots.length > 0 },
+    { href: "/video", t: "4. Gere o vídeo", d: `${MODELOS_VIDEO.length} modelos de IA: Veo, Kling, Seedance, Wan.`, ok: vids.length > 0 },
+  ];
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <div>
+      <div className="card mb-6 bg-gradient-to-br from-fuchsia-600/20 to-violet-600/10">
+        <h1 className="text-3xl font-bold md:text-4xl">Crie vídeos de marketing que vendem 🚀</h1>
+        <p className="mt-2 max-w-2xl text-white/60">Roteiro com IA, personagem consistente, foto do seu produto e {ESTILOS.length} estilos prontos. Escolha a IA de vídeo e gere em minutos.</p>
+        <div className="mt-5 flex flex-wrap gap-3">
+          <Link href="/roteiro" className="btn">📝 Criar roteiro</Link>
+          <Link href="/video" className="btn-ghost">🎥 Vídeo por prompt</Link>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+      </div>
+      <div className="grid gap-4 md:grid-cols-4">
+        {passos.map((p) => (
+          <Link key={p.href} href={p.href} className="card hover:border-fuchsia-500/50">
+            <div className="flex items-center justify-between font-semibold">{p.t}{p.ok && <span>✅</span>}</div>
+            <p className="mt-1 text-sm text-white/50">{p.d}</p>
+          </Link>
+        ))}
+      </div>
+      <h2 className="mb-3 mt-8 font-semibold">Categorias de estilos</h2>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        {CATEGORIAS.map((c) => (
+          <Link key={c.nome} href={`/estilos?cat=${encodeURIComponent(c.nome)}`} className="card p-4 hover:border-fuchsia-500/50">
+            <div className="text-2xl">{c.emoji}</div>
+            <div className="mt-1 text-sm font-medium">{c.nome}</div>
+            <div className="text-xs text-white/40">{c.total} estilos</div>
+          </Link>
+        ))}
+      </div>
     </div>
   );
 }
